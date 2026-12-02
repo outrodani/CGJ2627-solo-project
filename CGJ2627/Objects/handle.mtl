@@ -1,0 +1,12 @@
+# Blender 5.2.5 LTS MTL File: 'cabinet.blend'
+# www.blender.org
+
+newmtl brass
+Ns 103.000015
+Ka 1.000000 1.000000 1.000000
+Kd 0.756000 0.662860 0.423360
+Ks 0.455333 0.455333 0.455333
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2

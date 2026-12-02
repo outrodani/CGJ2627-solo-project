@@ -1,0 +1,280 @@
+#include <cstddef> // IWYU pragma: keep
+#include <memory>
+#include "../mgl/mgl.hpp" // IWYU pragma: keep
+#include "mesh-loader.hpp"
+#include <vector>
+#include <algorithm>
+#include <cmath>
+#include <glm/gtc/quaternion.hpp>
+
+
+////////////////////////////////////////////////////////////////////////// SCENE NODE
+
+class SceneNode {
+public:
+    mgl::Mesh* mesh = nullptr;
+    mgl::ShaderProgram* shader = nullptr;
+
+    glm::mat4 modelMatrix = glm::mat4(1.0f);
+    glm::vec4 color = glm::vec4(1.0f);
+
+    SceneNode* parent = nullptr;
+    std::vector<std::unique_ptr<SceneNode>> children;
+
+    SceneNode* addChild(std::unique_ptr<SceneNode> child) {
+        child->parent = this;
+        SceneNode* node = child.get();
+        children.push_back(std::move(child));
+        return node;
+    }
+
+    void draw(const glm::mat4& parentMatrix) const {
+        glm::mat4 finalMatrix = parentMatrix * modelMatrix;
+
+        if (mesh != nullptr && shader != nullptr) {
+            shader->bind();
+
+            GLint matrixId = shader->Uniforms[mgl::MODEL_MATRIX].index;
+            GLint colorId = shader->Uniforms["pieceColor"].index;
+
+            glUniformMatrix4fv(matrixId, 1, GL_FALSE, glm::value_ptr(finalMatrix));
+            glUniform4fv(colorId, 1, glm::value_ptr(color));
+
+            mesh->draw();
+        }
+
+        for (const auto& child : children)
+            child->draw(finalMatrix);
+    }
+};
+
+////////////////////////////////////////////////////////////////////////// CAMERAS
+
+struct OrbitCamera {
+  glm::vec3 center = glm::vec3(0.0f);
+  glm::quat rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+  float distance = 260.0f;
+};
+
+////////////////////////////////////////////////////////////////////////// MYAPP
+
+class MyApp : public mgl::App {
+public:
+  void initCallback(GLFWwindow *win) override;
+  void displayCallback(GLFWwindow *win, double elapsed) override;
+  void windowCloseCallback(GLFWwindow *win) override;
+
+private:
+  const GLuint UBO_BP = 0;
+  std::unique_ptr<mgl::ShaderProgram> Shaders = nullptr;
+  std::unique_ptr<mgl::Camera> Camera = nullptr;
+  std::vector<std::unique_ptr<mgl::Mesh>> Meshes;
+
+  std::unique_ptr<SceneNode> Root;
+
+  OrbitCamera Orbit;
+
+  bool RightMousePressed = false;
+  double PreviousMouseX = 0.0;
+  double PreviousMouseY = 0.0;
+  float MouseSensitivity = 0.005f;
+
+  // GLFW callbacks
+  static MyApp* ActiveApp;
+
+  static void mouseButtonCallback(GLFWwindow* win, int button, int action, int mods);
+  static void cursorPositionCallback(GLFWwindow* win, double x, double y);
+  static void scrollCallback(GLFWwindow* win, double xoffset, double yoffset);
+  static void framebufferSizeCallback(GLFWwindow* win, int width, int height);
+
+  void createShaderProgram();
+  void drawScene();
+  void createMeshes();
+  void createSceneGraph();
+};
+
+MyApp* MyApp::ActiveApp = nullptr;
+
+////////////////////////////////////////////////////////////////// meshes
+
+void MyApp::createMeshes() {
+    const std::string dir = "objects/";
+
+    Meshes.push_back(MeshLoader::load(dir + "cabinet.obj"));
+    Meshes.push_back(MeshLoader::load(dir + "door.obj"));
+    Meshes.push_back(MeshLoader::load(dir + "glass.obj"));
+    Meshes.push_back(MeshLoader::load(dir + "handle.obj"));
+}
+
+////////////////////////////////////////////////////////////////// scene graph
+
+void MyApp::createSceneGraph() {
+    Root = std::make_unique<SceneNode>();
+
+    const glm::vec4 Wood(0.5f, 0.3f, 0.15f, 1.0f);
+    const glm::vec4 Glass(0.6f, 0.8f, 0.9f, 1.0f);
+    const glm::vec4 Metal(0.8f, 0.7f, 0.3f, 1.0f);
+
+    const glm::vec4 Colors[] = {
+        Wood, Wood, Glass, Metal
+    };
+
+    for (size_t i = 0; i < Meshes.size(); i++) {
+        auto object = std::make_unique<SceneNode>();
+
+        object->mesh = Meshes[i].get();
+        object->shader = Shaders.get();
+        object->color = Colors[i];
+
+        Root->addChild(std::move(object));
+    }
+}
+
+///////////////////////////////////////////////////////////////////////// SHADER
+
+void MyApp::createShaderProgram() {
+  Shaders = std::make_unique<mgl::ShaderProgram>();
+  Shaders->addShader(GL_VERTEX_SHADER, "cube-vs.glsl");
+  Shaders->addShader(GL_FRAGMENT_SHADER, "cube-fs.glsl");
+
+  Shaders->addAttribute(mgl::POSITION_ATTRIBUTE, mgl::Mesh::POSITION);
+  Shaders->addAttribute(mgl::NORMAL_ATTRIBUTE, mgl::Mesh::NORMAL);
+
+  Shaders->addUniform(mgl::MODEL_MATRIX);
+  Shaders->addUniform("pieceColor");
+  Shaders->addUniformBlock(mgl::CAMERA_BLOCK, UBO_BP);
+
+  Shaders->create();
+}
+
+////////////////////////////////////////////////////////////////////////// SCENE
+
+void MyApp::drawScene() {
+  // calculate camera position
+  glm::vec3 cameraPosition = Orbit.center + Orbit.rotation * glm::vec3(0.0f, 0.0f, Orbit.distance);
+
+  // calculate camera up vector
+  glm::vec3 cameraUp = Orbit.rotation * glm::vec3(0.0f, 1.0f, 0.0f);
+
+  // calculate View Matrix
+  glm::mat4 view = glm::lookAt(cameraPosition, Orbit.center, cameraUp);
+  Camera->setViewMatrix(view);
+
+  GLFWwindow* win = glfwGetCurrentContext();
+
+  int width, height;
+  glfwGetFramebufferSize(win, &width, &height);
+
+  if (width <= 0 || height <= 0)
+      return;
+
+  float aspect = static_cast<float>(width) / height;
+
+  glm::mat4 projection = glm::perspective(glm::radians(45.0f), aspect, 0.1f, 1000.0f);
+  Camera->setProjectionMatrix(projection);
+  
+  Root->draw(glm::mat4(1.0f));
+}
+
+////////////////////////////////////////////////////////////////////// CALLBACKS
+
+void MyApp::initCallback(GLFWwindow *win) {
+  createMeshes();
+  createShaderProgram();
+  createSceneGraph();
+
+  Camera = std::make_unique<mgl::Camera>(UBO_BP);
+
+  // initialize camera 1
+  glm::vec3 camera1InitialPosition(10.0f, 10.0f, 10.0f);
+  glm::mat4 camera1InitialView = glm::lookAt(camera1InitialPosition, Orbit.center, glm::vec3(0.0f, 1.0f, 0.0f));
+  Orbit.rotation = glm::normalize(glm::quat_cast(glm::inverse(camera1InitialView)));
+  Orbit.distance = glm::length(camera1InitialPosition - Orbit.center);
+
+  // register mouse callbacks
+  ActiveApp = this;
+  glfwSetMouseButtonCallback(win, mouseButtonCallback);
+  glfwSetCursorPosCallback(win, cursorPositionCallback);
+  glfwSetScrollCallback(win, scrollCallback);
+  glfwSetFramebufferSizeCallback(win, framebufferSizeCallback);
+}
+
+void MyApp::displayCallback(GLFWwindow* win, double elapsed) {
+    drawScene();
+}
+
+void MyApp::windowCloseCallback(GLFWwindow *win [[maybe_unused]]) {
+  Root.reset();
+  Meshes.clear();
+  ActiveApp = nullptr;
+}
+
+void MyApp::framebufferSizeCallback(GLFWwindow* win, int width, int height) {
+    glViewport(0, 0, width, height);
+}
+
+void MyApp::mouseButtonCallback(GLFWwindow* win, int button, int action, int mods) {
+    MyApp* app = ActiveApp;
+
+    if (!app)
+        return;
+
+    if (button == GLFW_MOUSE_BUTTON_RIGHT) {
+        if (action == GLFW_PRESS) {
+            app->RightMousePressed = true;
+            glfwGetCursorPos(win, &app->PreviousMouseX, &app->PreviousMouseY);
+        }
+        else if (action == GLFW_RELEASE)
+            app->RightMousePressed = false;
+    }
+}
+
+void MyApp::cursorPositionCallback(GLFWwindow* win, double x, double y) {
+    MyApp* app = ActiveApp;
+
+    if (!app)
+        return;
+
+    if (app->RightMousePressed) {
+        float deltaX = static_cast<float>(x - app->PreviousMouseX);
+        float deltaY = static_cast<float>(y - app->PreviousMouseY);
+
+        app->PreviousMouseX = x;
+        app->PreviousMouseY = y;
+
+        // horizontal rotation around world Z
+        glm::quat yaw = glm::angleAxis(-deltaX * app->MouseSensitivity, glm::vec3(0.0f, 1.0f, 0.0f));
+
+        // vertical rotation around camera local X
+        glm::quat pitch = glm::angleAxis(-deltaY * app->MouseSensitivity, glm::vec3(1.0f, 0.0f, 0.0f));
+
+        // update camera orientation
+        app->Orbit.rotation = glm::normalize(yaw * app->Orbit.rotation * pitch);
+    }
+}
+
+void MyApp::scrollCallback(GLFWwindow* win, double xoffset, double yoffset) {
+  MyApp* app = ActiveApp;
+
+  if (!app)
+    return;
+
+  OrbitCamera& camera = app->Orbit;
+
+  camera.distance = camera.distance * std::pow(0.9f, static_cast<float>(yoffset));
+  camera.distance = std::clamp(camera.distance, 0.5f, 20.0f);
+}
+
+/////////////////////////////////////////////////////////////////////////// MAIN
+
+int main() {
+  mgl::Engine &engine = mgl::Engine::getInstance();
+  engine.setApp(std::make_unique<MyApp>());
+  engine.setOpenGL(4, 6);
+  engine.setWindow(800, 600, "Hello Modern 3D World", 0, 1);
+  engine.init();
+  engine.run();
+  return EXIT_SUCCESS;
+}
+
+////////////////////////////////////////////////////////////////////////////////

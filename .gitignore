@@ -1,0 +1,71 @@
+
+# ==========================================
+# Visual Studio
+# ==========================================
+.vs/
+.vscode/
+*.VC.db
+*.VC.opendb
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# ==========================================
+# Compilação - Debug / Release
+# ==========================================
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Bb]uild/
+
+# ==========================================
+# Ficheiros temporários C++
+# ==========================================
+*.obj
+*.pdb
+*.ilk
+*.idb
+*.ipch
+*.pch
+*.tlog
+*.lastbuildstate
+*.log
+*.recipe
+*.iobj
+*.ipch
+*.ipdb
+*.exp
+
+# ==========================================
+# Executáveis gerados
+# ==========================================
+*.exe
+
+# ==========================================
+# Blender
+# ==========================================
+*.blend1
+*.blend2
+*.blend3
+*.blend@
+*.blend~ 
+
+# ==========================================
+# Ficheiros temporários
+# ==========================================
+*.tmp
+*.temp
+*.bak
+*~
+Thumbs.db
+.DS_Store
+
+# Manter os modelos 3D OBJ
+!**/Objects/
+!**/Objects/**/*.obj
+!**/objects/
+!**/objects/**/*.obj
+
+x64\Debug\

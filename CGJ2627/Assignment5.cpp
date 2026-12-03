@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <cmath>
 #include <glm/gtc/quaternion.hpp>
-
+#define STB_IMAGE_IMPLEMENTATION
+#include "../libraries/stb/stb_image.h"
+#include <iostream>
 
 ////////////////////////////////////////////////////////////////////////// SCENE NODE
 
@@ -14,6 +16,8 @@ class SceneNode {
 public:
     mgl::Mesh* mesh = nullptr;
     mgl::ShaderProgram* shader = nullptr;
+
+    GLuint texture = 0;
 
     glm::mat4 modelMatrix = glm::mat4(1.0f);
     glm::vec4 color = glm::vec4(1.0f);
@@ -39,6 +43,15 @@ public:
 
             glUniformMatrix4fv(matrixId, 1, GL_FALSE, glm::value_ptr(finalMatrix));
             glUniform4fv(colorId, 1, glm::value_ptr(color));
+
+            GLint useTextureId = shader->Uniforms["useTexture"].index;
+            GLint textureId = shader->Uniforms["diffuseTexture"].index;
+
+            glUniform1i(useTextureId, texture != 0);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, texture);
+
+            glUniform1i(textureId, 0);
 
             mesh->draw();
         }
@@ -79,6 +92,10 @@ private:
   double PreviousMouseY = 0.0;
   float MouseSensitivity = 0.005f;
 
+  GLuint AppleTexture = 0;
+
+  void createTextures();
+
   // GLFW callbacks
   static MyApp* ActiveApp;
 
@@ -104,6 +121,7 @@ void MyApp::createMeshes() {
     Meshes.push_back(MeshLoader::load(dir + "door.obj"));
     Meshes.push_back(MeshLoader::load(dir + "glass.obj"));
     Meshes.push_back(MeshLoader::load(dir + "handle.obj"));
+    Meshes.push_back(MeshLoader::load(dir + "Apple.obj"));
 }
 
 ////////////////////////////////////////////////////////////////// scene graph
@@ -114,10 +132,10 @@ void MyApp::createSceneGraph() {
     const glm::vec4 Wood(0.5f, 0.3f, 0.15f, 1.0f);
     const glm::vec4 Glass(0.6f, 0.8f, 0.9f, 1.0f);
     const glm::vec4 Metal(0.8f, 0.7f, 0.3f, 1.0f);
+    const glm::vec4 Apple(1.0f, 0.0f, 0.0f, 1.0f);
 
-    const glm::vec4 Colors[] = {
-        Wood, Wood, Glass, Metal
-    };
+    const glm::vec4 Colors[] = {Wood, Wood, Glass, Metal, Apple};
+    const GLuint Textures[] = {0, 0, 0, 0, AppleTexture};
 
     for (size_t i = 0; i < Meshes.size(); i++) {
         auto object = std::make_unique<SceneNode>();
@@ -125,6 +143,21 @@ void MyApp::createSceneGraph() {
         object->mesh = Meshes[i].get();
         object->shader = Shaders.get();
         object->color = Colors[i];
+        object->texture = Textures[i];
+
+        // Apple position
+        if (i == 4) {
+            object->modelMatrix = glm::translate(
+                glm::mat4(1.0f),
+                glm::vec3(-2.0f, 0.0f, 0.0f)
+            );
+
+            object->modelMatrix = glm::rotate(
+                object->modelMatrix,
+                glm::radians(270.0f),
+                glm::vec3(0.0f, 1.0f, 0.0f)
+            );
+        }
 
         Root->addChild(std::move(object));
     }
@@ -143,6 +176,10 @@ void MyApp::createShaderProgram() {
   Shaders->addUniform(mgl::MODEL_MATRIX);
   Shaders->addUniform("pieceColor");
   Shaders->addUniformBlock(mgl::CAMERA_BLOCK, UBO_BP);
+
+  Shaders->addAttribute("inTexcoord", 3);
+  Shaders->addUniform("diffuseTexture");
+  Shaders->addUniform("useTexture");
 
   Shaders->create();
 }
@@ -181,6 +218,7 @@ void MyApp::drawScene() {
 void MyApp::initCallback(GLFWwindow *win) {
   createMeshes();
   createShaderProgram();
+  createTextures();
   createSceneGraph();
 
   Camera = std::make_unique<mgl::Camera>(UBO_BP);
@@ -207,6 +245,7 @@ void MyApp::windowCloseCallback(GLFWwindow *win [[maybe_unused]]) {
   Root.reset();
   Meshes.clear();
   ActiveApp = nullptr;
+  glDeleteTextures(1, &AppleTexture);
 }
 
 void MyApp::framebufferSizeCallback(GLFWwindow* win, int width, int height) {
@@ -265,6 +304,44 @@ void MyApp::scrollCallback(GLFWwindow* win, double xoffset, double yoffset) {
   camera.distance = std::clamp(camera.distance, 0.5f, 20.0f);
 }
 
+////////////////////////////////////////////////////////////////////////// TEXTURES
+
+GLuint loadTexture(const char* filename) {
+    GLuint texture;
+    int width, height, channels;
+
+    stbi_set_flip_vertically_on_load(true);
+
+    unsigned char* data = stbi_load(
+        filename, &width, &height, &channels, 4
+    );
+
+    if (!data) {
+        std::cerr << "Failed to load texture: "
+                  << filename << std::endl;
+        return 0;
+    }
+
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+    stbi_image_free(data);
+
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    return texture;
+}
+
+void MyApp::createTextures() {
+    AppleTexture = loadTexture("Textures/Apple.png");
+}
 /////////////////////////////////////////////////////////////////////////// MAIN
 
 int main() {

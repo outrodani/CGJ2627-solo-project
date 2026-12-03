@@ -6,6 +6,9 @@ in vec3 exNormal;
 
 uniform vec4 pieceColor;
 
+uniform sampler2D diffuseTexture;
+uniform bool useTexture;
+
 out vec4 FragmentColor;
 
 vec3 constantColor(void) {
@@ -37,8 +40,14 @@ void main(void) {
     vec3 skyDir = normalize(vec3(-0.4, -0.9, 0.25));
     float alpha = 0.5 + 0.5 * dot(N, skyDir);
 
-    vec3 sky    = pieceColor.rgb;
-    vec3 ground = 0.6 * pieceColor.rgb;
+    vec4 baseColor = pieceColor;
 
-    FragmentColor = vec4(alpha * sky + (1.0 - alpha) * ground, pieceColor.a);
+    if (useTexture) {
+        baseColor = texture(diffuseTexture, exTexcoord);
+    }
+
+    vec3 sky = baseColor.rgb;
+    vec3 ground = 0.6 * baseColor.rgb;
+
+    FragmentColor = vec4(alpha * sky + (1.0 - alpha) * ground, baseColor.a);
 }

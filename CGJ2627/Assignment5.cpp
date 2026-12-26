@@ -37,10 +37,10 @@ public:
         return node;
     }
 
-    void draw(const glm::mat4& parentMatrix) const {
+    void draw(const glm::mat4& parentMatrix, bool transparent) const {
         glm::mat4 finalMatrix = parentMatrix * modelMatrix;
 
-        if (mesh != nullptr && shader != nullptr) {
+        if (mesh != nullptr && shader != nullptr && (color.a < 1.0f) == transparent) {
             shader->bind();
 
             GLint matrixId = shader->Uniforms[mgl::MODEL_MATRIX].index;
@@ -66,14 +66,14 @@ public:
         }
 
         for (const auto& child : children)
-            child->draw(finalMatrix);
+            child->draw(finalMatrix, transparent);
     }
 };
 
 ////////////////////////////////////////////////////////////////////////// CAMERAS
 
 struct OrbitCamera {
-  glm::vec3 center = glm::vec3(0.0f);
+  glm::vec3 center = glm::vec3(2.0f, 1.0f, 0.0f);
   glm::quat rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
   float distance = 260.0f;
 };
@@ -148,7 +148,7 @@ void MyApp::createSceneGraph() {
     };
 
     const glm::vec4 Wood(0.5f, 0.3f, 0.15f, 1.0f);
-    const glm::vec4 Glass(0.6f, 0.8f, 0.9f, 1.0f);
+    const glm::vec4 Glass(0.6f, 0.8f, 0.9f, 0.2f);
     const glm::vec4 Metal(0.8f, 0.7f, 0.3f, 1.0f);
     const glm::vec4 Apple(1.0f, 0.0f, 0.0f, 1.0f);
 
@@ -158,9 +158,9 @@ void MyApp::createSceneGraph() {
 
     const float Kd[] = {0.8f, 0.8f, 0.7f, 0.45f, 0.8f};
 
-    const float Ks[] = {0.1f, 0.1f, 0.5f, 0.90f, 0.25f};
+    const float Ks[] = {0.1f, 0.1f, 0.5f, 0.90f, 0.0f};
 
-    const float Shininess[] = {16.0f, 16.0f, 64.0f, 50.0f, 32.0f};
+    const float Shininess[] = {16.0f, 16.0f, 80.0f, 50.0f, 0.0f};
 
     for (size_t i = 0; i < Meshes.size(); i++) {
         auto object = std::make_unique<SceneNode>();
@@ -224,6 +224,9 @@ void MyApp::createShaderProgram() {
 ////////////////////////////////////////////////////////////////////////// SCENE
 
 void MyApp::drawScene() {
+  // Draws both sides of the objects
+  glDisable(GL_CULL_FACE);
+
   // calculate camera position
   glm::vec3 cameraPosition = Orbit.center + Orbit.rotation * glm::vec3(0.0f, 0.0f, Orbit.distance);
 
@@ -248,7 +251,7 @@ void MyApp::drawScene() {
   Camera->setProjectionMatrix(projection);
 
   // Light position
-  glm::vec3 lightPos(0.0f, 0.0f, 5.0f);
+  glm::vec3 lightPos(-2.0f, 0.0f, 5.0f);
 
   // White light
   glm::vec3 lightColor(1.0f, 1.0f, 1.0f);
@@ -264,7 +267,23 @@ void MyApp::drawScene() {
   // Send camera position
   glUniform3fv(Shaders->Uniforms["viewPos"].index, 1, glm::value_ptr(cameraPosition));
 
-  Root->draw(glm::mat4(1.0f));
+  // Draw opaque objects
+  glEnable(GL_DEPTH_TEST);
+  glDepthMask(GL_TRUE);
+  glDisable(GL_BLEND);
+
+  Root->draw(glm::mat4(1.0f), false);
+
+  // Draw transparent objects
+  glEnable(GL_BLEND);
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+  glDepthMask(GL_FALSE);
+
+  Root->draw(glm::mat4(1.0f), true);
+
+  // Restore OpenGL state
+  glDepthMask(GL_TRUE);
+  glDisable(GL_BLEND);
 }
 
 ////////////////////////////////////////////////////////////////////// CALLBACKS
@@ -278,10 +297,10 @@ void MyApp::initCallback(GLFWwindow *win) {
   Camera = std::make_unique<mgl::Camera>(UBO_BP);
 
   // initialize camera
-  glm::vec3 camera1InitialPosition(10.0f, 10.0f, 10.0f);
-  glm::mat4 camera1InitialView = glm::lookAt(camera1InitialPosition, Orbit.center, glm::vec3(0.0f, 1.0f, 0.0f));
-  Orbit.rotation = glm::normalize(glm::quat_cast(glm::inverse(camera1InitialView)));
-  Orbit.distance = glm::length(camera1InitialPosition - Orbit.center);
+  glm::vec3 cameraInitialPosition(2.0f, 2.0f, 15.0f);
+  glm::mat4 cameraInitialView = glm::lookAt(cameraInitialPosition, Orbit.center, glm::vec3(0.0f, 1.0f, 0.0f));
+  Orbit.rotation = glm::normalize(glm::quat_cast(glm::inverse(cameraInitialView)));
+  Orbit.distance = glm::length(cameraInitialPosition - Orbit.center);
 
   // register mouse callbacks
   ActiveApp = this;

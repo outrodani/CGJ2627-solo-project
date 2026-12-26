@@ -93,6 +93,7 @@ private:
   float MouseSensitivity = 0.005f;
 
   GLuint AppleTexture = 0;
+  GLuint WoodTexture = 0;
 
   void createTextures();
 
@@ -135,7 +136,13 @@ void MyApp::createSceneGraph() {
     const glm::vec4 Apple(1.0f, 0.0f, 0.0f, 1.0f);
 
     const glm::vec4 Colors[] = {Wood, Wood, Glass, Metal, Apple};
-    const GLuint Textures[] = {0, 0, 0, 0, AppleTexture};
+    GLuint Textures[] = {
+        WoodTexture,   // Cabinet
+        WoodTexture,   // Door
+        0,             // Glass
+        0,             // Handle
+        AppleTexture   // Apple
+    };
 
     for (size_t i = 0; i < Meshes.size(); i++) {
         auto object = std::make_unique<SceneNode>();
@@ -246,6 +253,7 @@ void MyApp::windowCloseCallback(GLFWwindow *win [[maybe_unused]]) {
   Meshes.clear();
   ActiveApp = nullptr;
   glDeleteTextures(1, &AppleTexture);
+  glDeleteTextures(1, &WoodTexture);
 }
 
 void MyApp::framebufferSizeCallback(GLFWwindow* win, int width, int height) {
@@ -306,7 +314,7 @@ void MyApp::scrollCallback(GLFWwindow* win, double xoffset, double yoffset) {
 
 ////////////////////////////////////////////////////////////////////////// TEXTURES
 
-GLuint loadTexture(const char* filename) {
+GLuint loadTexture(const char* filename, bool pixelated = false) {
     GLuint texture;
     int width, height, channels;
 
@@ -327,10 +335,15 @@ GLuint loadTexture(const char* filename) {
 
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
 
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    if (pixelated) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    }
+    else {
+        glGenerateMipmap(GL_TEXTURE_2D);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    }
 
     stbi_image_free(data);
 
@@ -340,7 +353,8 @@ GLuint loadTexture(const char* filename) {
 }
 
 void MyApp::createTextures() {
-    AppleTexture = loadTexture("Textures/Apple.png");
+    AppleTexture = loadTexture("Textures/Apple.png", true);
+    WoodTexture = loadTexture("Textures/white_oak_veneer_diff_4k.jpg");
 }
 /////////////////////////////////////////////////////////////////////////// MAIN
 

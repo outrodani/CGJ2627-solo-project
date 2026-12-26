@@ -18,6 +18,11 @@ uniform vec3 viewPos;
 
 out vec4 FragmentColor;
 
+uniform float ka;
+uniform float kd;
+uniform float ks;
+uniform float shininess;
+
 void main(void) {
     // Base color
     vec4 baseColor = pieceColor;
@@ -35,18 +40,10 @@ void main(void) {
     // Direction from fragment to camera
     vec3 V = normalize(viewPos - exPosition);
 
-    // Ambient
-    float ka = 0.2;
     vec3 ambient = ka * lightColor;
 
-    // Diffuse (Lambert)
-    float kd = 0.8;
     float NdotL = max(dot(N, L), 0.0);
     vec3 diffuse = kd * NdotL * lightColor;
-
-    // Specular (Blinn-Phong)
-    float ks = 0.4;
-    float shininess = 32.0;
 
     vec3 specular = vec3(0.0);
 

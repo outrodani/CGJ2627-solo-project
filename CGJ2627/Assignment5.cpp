@@ -22,6 +22,11 @@ public:
     glm::mat4 modelMatrix = glm::mat4(1.0f);
     glm::vec4 color = glm::vec4(1.0f);
 
+    float ka = 0.2f;       // Ambient coefficient
+    float kd = 0.8f;       // Diffuse coefficient
+    float ks = 0.4f;       // Specular coefficient
+    float shininess = 32.0f;
+
     SceneNode* parent = nullptr;
     std::vector<std::unique_ptr<SceneNode>> children;
 
@@ -43,6 +48,10 @@ public:
 
             glUniformMatrix4fv(matrixId, 1, GL_FALSE, glm::value_ptr(finalMatrix));
             glUniform4fv(colorId, 1, glm::value_ptr(color));
+            glUniform1f(shader->Uniforms["ka"].index, ka);
+            glUniform1f(shader->Uniforms["kd"].index, kd);
+            glUniform1f(shader->Uniforms["ks"].index, ks);
+            glUniform1f(shader->Uniforms["shininess"].index, shininess);
 
             GLint useTextureId = shader->Uniforms["useTexture"].index;
             GLint textureId = shader->Uniforms["diffuseTexture"].index;
@@ -130,12 +139,6 @@ void MyApp::createMeshes() {
 void MyApp::createSceneGraph() {
     Root = std::make_unique<SceneNode>();
 
-    const glm::vec4 Wood(0.5f, 0.3f, 0.15f, 1.0f);
-    const glm::vec4 Glass(0.6f, 0.8f, 0.9f, 1.0f);
-    const glm::vec4 Metal(0.8f, 0.7f, 0.3f, 1.0f);
-    const glm::vec4 Apple(1.0f, 0.0f, 0.0f, 1.0f);
-
-    const glm::vec4 Colors[] = {Wood, Wood, Glass, Metal, Apple};
     GLuint Textures[] = {
         WoodTexture,   // Cabinet
         WoodTexture,   // Door
@@ -144,13 +147,32 @@ void MyApp::createSceneGraph() {
         AppleTexture   // Apple
     };
 
+    const glm::vec4 Wood(0.5f, 0.3f, 0.15f, 1.0f);
+    const glm::vec4 Glass(0.6f, 0.8f, 0.9f, 1.0f);
+    const glm::vec4 Metal(0.8f, 0.7f, 0.3f, 1.0f);
+    const glm::vec4 Apple(1.0f, 0.0f, 0.0f, 1.0f);
+
+    const glm::vec4 Colors[] = {Wood, Wood, Glass, Metal, Apple};
+
+    const float Ka[] = {0.2f, 0.2f, 0.2f, 0.15f, 0.2f};
+
+    const float Kd[] = {0.8f, 0.8f, 0.7f, 0.45f, 0.8f};
+
+    const float Ks[] = {0.1f, 0.1f, 0.5f, 0.90f, 0.25f};
+
+    const float Shininess[] = {16.0f, 16.0f, 64.0f, 50.0f, 32.0f};
+
     for (size_t i = 0; i < Meshes.size(); i++) {
         auto object = std::make_unique<SceneNode>();
 
         object->mesh = Meshes[i].get();
         object->shader = Shaders.get();
-        object->color = Colors[i];
         object->texture = Textures[i];
+        object->color = Colors[i];
+        object->ka = Ka[i];
+        object->kd = Kd[i];
+        object->ks = Ks[i];
+        object->shininess = Shininess[i];
 
         // Apple position
         if (i == 4) {
@@ -191,6 +213,10 @@ void MyApp::createShaderProgram() {
   Shaders->addUniform("lightPos");
   Shaders->addUniform("lightColor");
   Shaders->addUniform("viewPos");
+  Shaders->addUniform("ka");
+  Shaders->addUniform("kd");
+  Shaders->addUniform("ks");
+  Shaders->addUniform("shininess");
 
   Shaders->create();
 }
@@ -222,7 +248,7 @@ void MyApp::drawScene() {
   Camera->setProjectionMatrix(projection);
 
   // Light position
-  glm::vec3 lightPos(5.0f, 8.0f, 5.0f);
+  glm::vec3 lightPos(0.0f, 0.0f, 5.0f);
 
   // White light
   glm::vec3 lightColor(1.0f, 1.0f, 1.0f);

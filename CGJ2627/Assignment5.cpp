@@ -9,6 +9,9 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "../libraries/stb/stb_image.h"
 #include <iostream>
+#include "../mgl/mgl.hpp"
+#include "../mgl/mglTexture.hpp"
+#include "mesh-loader.hpp"
 
 ////////////////////////////////////////////////////////////////////////// SCENE NODE
 
@@ -22,10 +25,11 @@ public:
     glm::mat4 modelMatrix = glm::mat4(1.0f);
     glm::vec4 color = glm::vec4(1.0f);
 
-    float ka = 0.2f;       // Ambient coefficient
-    float kd = 0.8f;       // Diffuse coefficient
-    float ks = 0.4f;       // Specular coefficient
-    float shininess = 32.0f;
+    float ka;       // Ambient coefficient
+    float kd;       // Diffuse coefficient
+    float ks;       // Specular coefficient
+    float shininess;
+    float reflectivity = 0.0f;
 
     SceneNode* parent = nullptr;
     std::vector<std::unique_ptr<SceneNode>> children;
@@ -52,6 +56,7 @@ public:
             glUniform1f(shader->Uniforms["kd"].index, kd);
             glUniform1f(shader->Uniforms["ks"].index, ks);
             glUniform1f(shader->Uniforms["shininess"].index, shininess);
+            glUniform1f(shader->Uniforms["reflectivity"].index, reflectivity);
 
             GLint useTextureId = shader->Uniforms["useTexture"].index;
             GLint textureId = shader->Uniforms["diffuseTexture"].index;
@@ -103,6 +108,8 @@ private:
 
   GLuint AppleTexture = 0;
   GLuint WoodTexture = 0;
+
+  std::unique_ptr<mgl::TextureCubeMap> CubeMap;
 
   void createTextures();
 
@@ -156,11 +163,11 @@ void MyApp::createSceneGraph() {
 
     const float Ka[] = {0.2f, 0.2f, 0.2f, 0.15f, 0.2f};
 
-    const float Kd[] = {0.8f, 0.8f, 0.7f, 0.45f, 0.8f};
+    const float Kd[] = {0.8f, 0.8f, 0.7f, 0.15f, 0.8f};
 
     const float Ks[] = {0.1f, 0.1f, 0.5f, 0.90f, 0.0f};
 
-    const float Shininess[] = {16.0f, 16.0f, 80.0f, 50.0f, 0.0f};
+    const float Shininess[] = {16.0f, 16.0f, 80.0f, 80.0f, 0.0f};
 
     for (size_t i = 0; i < Meshes.size(); i++) {
         auto object = std::make_unique<SceneNode>();
@@ -173,6 +180,13 @@ void MyApp::createSceneGraph() {
         object->kd = Kd[i];
         object->ks = Ks[i];
         object->shininess = Shininess[i];
+
+        if (i == 2) {
+            object->reflectivity = 0.5f; // Glass
+        }
+        else if (i == 3) {
+            object->reflectivity = 0.9f; // Metallic handle
+        }
 
         // Apple position
         if (i == 4) {
@@ -217,6 +231,9 @@ void MyApp::createShaderProgram() {
   Shaders->addUniform("kd");
   Shaders->addUniform("ks");
   Shaders->addUniform("shininess");
+
+  Shaders->addUniform("cubeMap");
+  Shaders->addUniform("reflectivity");
 
   Shaders->create();
 }
@@ -267,6 +284,11 @@ void MyApp::drawScene() {
   // Send camera position
   glUniform3fv(Shaders->Uniforms["viewPos"].index, 1, glm::value_ptr(cameraPosition));
 
+  glActiveTexture(GL_TEXTURE1);
+  CubeMap->bind();
+
+  glUniform1i(Shaders->Uniforms["cubeMap"].index, 1);
+
   // Draw opaque objects
   glEnable(GL_DEPTH_TEST);
   glDepthMask(GL_TRUE);
@@ -294,6 +316,21 @@ void MyApp::initCallback(GLFWwindow *win) {
   createTextures();
   createSceneGraph();
 
+  CubeMap = std::make_unique<mgl::TextureCubeMap>();
+  CubeMap->loadCubeMap("Textures/Cubemap/", ".png");
+
+  // Configure cubemap filtering
+  glActiveTexture(GL_TEXTURE1);
+  CubeMap->bind();
+
+  glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+
+  CubeMap->unbind();
+
   Camera = std::make_unique<mgl::Camera>(UBO_BP);
 
   // initialize camera
@@ -320,6 +357,8 @@ void MyApp::windowCloseCallback(GLFWwindow *win [[maybe_unused]]) {
   ActiveApp = nullptr;
   glDeleteTextures(1, &AppleTexture);
   glDeleteTextures(1, &WoodTexture);
+
+  CubeMap.reset();
 }
 
 void MyApp::framebufferSizeCallback(GLFWwindow* win, int width, int height) {
@@ -433,5 +472,3 @@ int main() {
   engine.run();
   return EXIT_SUCCESS;
 }
-
-////////////////////////////////////////////////////////////////////////////////

@@ -22,6 +22,8 @@ uniform float ka;
 uniform float kd;
 uniform float ks;
 uniform float shininess;
+uniform float reflectivity;
+uniform samplerCube cubeMap;
 
 void main(void) {
     // Base color
@@ -55,9 +57,25 @@ void main(void) {
     }
 
     // Final color
-    vec3 result =
-        (ambient + diffuse) * baseColor.rgb
-        + specular;
+    vec3 result = (ambient + diffuse) * baseColor.rgb + specular;
+
+    // Environment reflection
+    if (reflectivity > 0.0) {
+
+        // Reflection direction
+        vec3 R = reflect(-V, N);
+
+        // Cubemap color
+        vec3 reflectionColor = texture(cubeMap, R).rgb;
+
+        // Gold tint for the metallic handle
+        if (baseColor.a >= 1.0) {
+            reflectionColor *= baseColor.rgb;
+        }
+
+        // Combine lighting and reflection
+        result = mix(result, reflectionColor, reflectivity);
+    }
 
     FragmentColor = vec4(result, baseColor.a);
 }

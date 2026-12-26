@@ -23,7 +23,9 @@
     <ClCompile Include="..\mgl\mglCamera.cpp" />
     <ClCompile Include="..\mgl\mglError.cpp" />
     <ClCompile Include="..\mgl\mglMesh.cpp" />
+    <ClCompile Include="..\mgl\mglSampler.cpp" />
     <ClCompile Include="..\mgl\mglShader.cpp" />
+    <ClCompile Include="..\mgl\mglTexture.cpp" />
     <ClCompile Include="Assignment5.cpp" />
     <ClCompile Include="mesh-loader.cpp" />
   </ItemGroup>

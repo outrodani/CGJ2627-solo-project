@@ -9,45 +9,58 @@ uniform vec4 pieceColor;
 uniform sampler2D diffuseTexture;
 uniform bool useTexture;
 
+// Light
+uniform vec3 lightPos;
+uniform vec3 lightColor;
+
+// Camera
+uniform vec3 viewPos;
+
 out vec4 FragmentColor;
 
-vec3 constantColor(void) {
-    return vec3(0.5);
-}
-
-vec3 positionColor(void) {
-    return (exPosition + vec3(1.0)) * 0.5;
-}
-
-vec3 uvColor(void) {
-    return vec3(exTexcoord, 0.0);
-}
-
-vec3 normalColor(void) {
-    return (exNormal + vec3(1.0)) * 0.5;
-}
-
-vec3 diffuseColor(void) {
-    vec3 N = normalize(exNormal);
-    vec3 direction = normalize(vec3(1.0, 0.5, 0.25));
-    float intensity = max(dot(direction, N), 0.0);
-    return vec3(intensity);
-}
-
 void main(void) {
-    vec3 N = normalize(exNormal);
-
-    vec3 skyDir = normalize(vec3(-0.4, -0.9, 0.25));
-    float alpha = 0.5 + 0.5 * dot(N, skyDir);
-
+    // Base color
     vec4 baseColor = pieceColor;
 
     if (useTexture) {
         baseColor = texture(diffuseTexture, exTexcoord);
     }
 
-    vec3 sky = baseColor.rgb;
-    vec3 ground = 0.6 * baseColor.rgb;
+    // Surface normal
+    vec3 N = normalize(exNormal);
 
-    FragmentColor = vec4(alpha * sky + (1.0 - alpha) * ground, baseColor.a);
+    // Direction from fragment to light
+    vec3 L = normalize(lightPos - exPosition);
+
+    // Direction from fragment to camera
+    vec3 V = normalize(viewPos - exPosition);
+
+    // Ambient
+    float ka = 0.2;
+    vec3 ambient = ka * lightColor;
+
+    // Diffuse (Lambert)
+    float kd = 0.8;
+    float NdotL = max(dot(N, L), 0.0);
+    vec3 diffuse = kd * NdotL * lightColor;
+
+    // Specular (Blinn-Phong)
+    float ks = 0.4;
+    float shininess = 32.0;
+
+    vec3 specular = vec3(0.0);
+
+    if (NdotL > 0.0) {
+        vec3 H = normalize(L + V);
+        float NdotH = max(dot(N, H), 0.0);
+
+        specular = ks * pow(NdotH, shininess) * lightColor;
+    }
+
+    // Final color
+    vec3 result =
+        (ambient + diffuse) * baseColor.rgb
+        + specular;
+
+    FragmentColor = vec4(result, baseColor.a);
 }

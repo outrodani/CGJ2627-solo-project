@@ -188,6 +188,10 @@ void MyApp::createShaderProgram() {
   Shaders->addUniform("diffuseTexture");
   Shaders->addUniform("useTexture");
 
+  Shaders->addUniform("lightPos");
+  Shaders->addUniform("lightColor");
+  Shaders->addUniform("viewPos");
+
   Shaders->create();
 }
 
@@ -216,7 +220,24 @@ void MyApp::drawScene() {
 
   glm::mat4 projection = glm::perspective(glm::radians(45.0f), aspect, 0.1f, 1000.0f);
   Camera->setProjectionMatrix(projection);
-  
+
+  // Light position
+  glm::vec3 lightPos(5.0f, 8.0f, 5.0f);
+
+  // White light
+  glm::vec3 lightColor(1.0f, 1.0f, 1.0f);
+
+  Shaders->bind();
+
+  // Send light position
+  glUniform3fv(Shaders->Uniforms["lightPos"].index, 1, glm::value_ptr(lightPos));
+
+  // Send light color
+  glUniform3fv(Shaders->Uniforms["lightColor"].index, 1, glm::value_ptr(lightColor));
+
+  // Send camera position
+  glUniform3fv(Shaders->Uniforms["viewPos"].index, 1, glm::value_ptr(cameraPosition));
+
   Root->draw(glm::mat4(1.0f));
 }
 
@@ -230,7 +251,7 @@ void MyApp::initCallback(GLFWwindow *win) {
 
   Camera = std::make_unique<mgl::Camera>(UBO_BP);
 
-  // initialize camera 1
+  // initialize camera
   glm::vec3 camera1InitialPosition(10.0f, 10.0f, 10.0f);
   glm::mat4 camera1InitialView = glm::lookAt(camera1InitialPosition, Orbit.center, glm::vec3(0.0f, 1.0f, 0.0f));
   Orbit.rotation = glm::normalize(glm::quat_cast(glm::inverse(camera1InitialView)));

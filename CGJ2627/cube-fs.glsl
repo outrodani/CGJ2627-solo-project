@@ -59,8 +59,7 @@ void main(void) {
     // Final color
     vec3 result = (ambient + diffuse) * baseColor.rgb + specular;
 
-    // Environment reflection
-    if (reflectivity > 0.0) {
+    if (reflectivity > 0.0 && baseColor.a >= 1.0) {
 
         // Reflection direction
         vec3 R = reflect(-V, N);
@@ -69,12 +68,36 @@ void main(void) {
         vec3 reflectionColor = texture(cubeMap, R).rgb;
 
         // Gold tint for the metallic handle
-        if (baseColor.a >= 1.0) {
-            reflectionColor *= baseColor.rgb;
-        }
+        reflectionColor *= baseColor.rgb;
 
         // Combine lighting and reflection
         result = mix(result, reflectionColor, reflectivity);
+    }
+
+    else if (baseColor.a < 1.0) {
+
+        // Glass reflection and refraction
+        float eta = 1.0 / 1.5;
+
+        // Normal facing the camera
+        vec3 glassNormal = dot(N, V) >= 0.0 ? N : -N;
+
+        // Reflection and refraction directions
+        vec3 R = reflect(-V, glassNormal);
+        vec3 T = refract(-V, glassNormal, eta);
+
+        // Sample the cubemap
+        vec3 reflectionColor = texture(cubeMap, R).rgb;
+        vec3 refractionColor = texture(cubeMap, T).rgb;
+
+        // Fresnel-Schlick approximation
+        float cosTheta = max(dot(glassNormal, V), 0.0);
+        float F0 = 0.04;
+
+        float fresnel = F0 + (1.0 - F0) * pow(1.0 - cosTheta, 5.0);
+
+        // Combine reflection and refraction
+        result = mix(refractionColor, reflectionColor, fresnel);
     }
 
     FragmentColor = vec4(result, baseColor.a);

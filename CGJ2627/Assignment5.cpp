@@ -9,9 +9,7 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "../libraries/stb/stb_image.h"
 #include <iostream>
-#include "../mgl/mgl.hpp"
 #include "../mgl/mglTexture.hpp"
-#include "mesh-loader.hpp"
 
 ////////////////////////////////////////////////////////////////////////// SCENE NODE
 
@@ -181,10 +179,7 @@ void MyApp::createSceneGraph() {
         object->ks = Ks[i];
         object->shininess = Shininess[i];
 
-        if (i == 2) {
-            object->reflectivity = 0.5f; // Glass
-        }
-        else if (i == 3) {
+        if (i == 3) {
             object->reflectivity = 0.9f; // Metallic handle
         }
 
@@ -242,6 +237,7 @@ void MyApp::createShaderProgram() {
 
 void MyApp::drawScene() {
   // Draws both sides of the objects
+  // TO DO VERIFICAR AS NORMAIS ATENCAO
   glDisable(GL_CULL_FACE);
 
   // calculate camera position

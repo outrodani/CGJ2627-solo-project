@@ -3,6 +3,8 @@
 in vec3 exPosition;
 in vec2 exTexcoord;
 in vec3 exNormal;
+in vec3 exTangent;
+in vec3 exBitangent;
 
 uniform vec4 pieceColor;
 
@@ -25,6 +27,9 @@ uniform float shininess;
 uniform float reflectivity;
 uniform samplerCube cubeMap;
 
+uniform sampler2D normalMap;
+uniform bool useNormalMap;
+
 void main(void) {
     // Base color
     vec4 baseColor = pieceColor;
@@ -35,6 +40,32 @@ void main(void) {
 
     // Surface normal
     vec3 N = normalize(exNormal);
+
+    if (useNormalMap) {
+        // Orthogonalize the tangent
+        vec3 T = normalize(exTangent - dot(exTangent, N) * N);
+
+        // Reconstruct the bitangent orientation
+        float sign = dot(cross(N, T), exBitangent) < 0.0
+                ? -1.0 : 1.0;
+
+        vec3 B = sign * cross(N, T);
+
+        // Tangent-to-world matrix
+        mat3 TBN = mat3(T, B, N);
+
+        // Read the normal map
+        vec3 mapNormal = texture(normalMap, exTexcoord).rgb;
+        mapNormal = normalize(mapNormal * 2.0 - 1.0);
+
+        float normalStrength = 5.0;
+
+        mapNormal.xy *= normalStrength;
+        mapNormal = normalize(mapNormal);
+
+        // Transform normal to world space
+        N = normalize(TBN * mapNormal);
+    }
 
     // Direction from fragment to light
     vec3 L = normalize(lightPos - exPosition);

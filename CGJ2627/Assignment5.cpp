@@ -19,6 +19,7 @@ public:
     mgl::ShaderProgram* shader = nullptr;
 
     GLuint texture = 0;
+    GLuint normalTexture = 0;
 
     glm::mat4 modelMatrix = glm::mat4(1.0f);
     glm::vec4 color = glm::vec4(1.0f);
@@ -65,6 +66,13 @@ public:
 
             glUniform1i(textureId, 0);
 
+            // Normal map
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_2D, normalTexture);
+
+            glUniform1i(shader->Uniforms["normalMap"].index, 2);
+            glUniform1i(shader->Uniforms["useNormalMap"].index, normalTexture != 0);
+
             mesh->draw();
         }
 
@@ -106,6 +114,7 @@ private:
 
   GLuint AppleTexture = 0;
   GLuint WoodTexture = 0;
+  GLuint WoodNormalTexture = 0;
 
   std::unique_ptr<mgl::TextureCubeMap> CubeMap;
 
@@ -152,6 +161,8 @@ void MyApp::createSceneGraph() {
         AppleTexture   // Apple
     };
 
+    GLuint NormalTextures[] = {WoodNormalTexture, WoodNormalTexture, 0, 0, 0};
+
     const glm::vec4 Wood(0.5f, 0.3f, 0.15f, 1.0f);
     const glm::vec4 Glass(0.6f, 0.8f, 0.9f, 0.2f);
     const glm::vec4 Metal(0.8f, 0.7f, 0.3f, 1.0f);
@@ -173,6 +184,7 @@ void MyApp::createSceneGraph() {
         object->mesh = Meshes[i].get();
         object->shader = Shaders.get();
         object->texture = Textures[i];
+        object->normalTexture = NormalTextures[i];
         object->color = Colors[i];
         object->ka = Ka[i];
         object->kd = Kd[i];
@@ -216,6 +228,10 @@ void MyApp::createShaderProgram() {
   Shaders->addUniformBlock(mgl::CAMERA_BLOCK, UBO_BP);
 
   Shaders->addAttribute("inTexcoord", 3);
+
+  Shaders->addAttribute("inTangent", mgl::Mesh::TANGENT);
+  Shaders->addAttribute("inBitangent", mgl::Mesh::BITANGENT);
+
   Shaders->addUniform("diffuseTexture");
   Shaders->addUniform("useTexture");
 
@@ -229,6 +245,9 @@ void MyApp::createShaderProgram() {
 
   Shaders->addUniform("cubeMap");
   Shaders->addUniform("reflectivity");
+
+  Shaders->addUniform("normalMap");
+  Shaders->addUniform("useNormalMap");
 
   Shaders->create();
 }
@@ -264,7 +283,7 @@ void MyApp::drawScene() {
   Camera->setProjectionMatrix(projection);
 
   // Light position
-  glm::vec3 lightPos(-2.0f, 0.0f, 5.0f);
+  glm::vec3 lightPos(15.0f, 8.0f, 10.0f);
 
   // White light
   glm::vec3 lightColor(1.0f, 1.0f, 1.0f);
@@ -353,6 +372,7 @@ void MyApp::windowCloseCallback(GLFWwindow *win [[maybe_unused]]) {
   ActiveApp = nullptr;
   glDeleteTextures(1, &AppleTexture);
   glDeleteTextures(1, &WoodTexture);
+  glDeleteTextures(1, &WoodNormalTexture);
 
   CubeMap.reset();
 }
@@ -455,7 +475,9 @@ GLuint loadTexture(const char* filename, bool pixelated = false) {
 
 void MyApp::createTextures() {
     AppleTexture = loadTexture("Textures/Apple.png", true);
-    WoodTexture = loadTexture("Textures/white_oak_veneer_diff_4k.jpg");
+    WoodTexture = loadTexture("Textures/rosewood_veneer_02_diff_4k.jpg");
+
+    WoodNormalTexture = loadTexture("Textures/rosewood_veneer_02_nor_gl_4k.png");
 }
 /////////////////////////////////////////////////////////////////////////// MAIN
 

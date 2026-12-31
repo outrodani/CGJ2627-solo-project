@@ -222,8 +222,8 @@ void MyApp::createSceneGraph() {
 
 void MyApp::createShaderProgram() {
   Shaders = std::make_unique<mgl::ShaderProgram>();
-  Shaders->addShader(GL_VERTEX_SHADER, "cube-vs.glsl");
-  Shaders->addShader(GL_FRAGMENT_SHADER, "cube-fs.glsl");
+  Shaders->addShader(GL_VERTEX_SHADER, "vs.glsl");
+  Shaders->addShader(GL_FRAGMENT_SHADER, "fs.glsl");
 
   Shaders->addAttribute(mgl::POSITION_ATTRIBUTE, mgl::Mesh::POSITION);
   Shaders->addAttribute(mgl::NORMAL_ATTRIBUTE, mgl::Mesh::NORMAL);

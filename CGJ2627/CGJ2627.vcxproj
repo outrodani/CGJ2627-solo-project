@@ -30,11 +30,11 @@
     <ClCompile Include="mesh-loader.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="clip-fs.glsl" />
-    <None Include="clip-vs.glsl" />
+    <ClInclude Include="mesh-loader.hpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="mesh-loader.hpp" />
+    <None Include="fs.glsl" />
+    <None Include="vs.glsl" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>18.0</VCProjectVersion>

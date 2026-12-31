@@ -199,13 +199,18 @@ void MyApp::createSceneGraph() {
         if (i == 4) {
             object->modelMatrix = glm::translate(
                 glm::mat4(1.0f),
-                glm::vec3(-2.0f, 0.0f, 0.0f)
+                glm::vec3(1.6f, 0.15f, -0.5f)
             );
 
             object->modelMatrix = glm::rotate(
                 object->modelMatrix,
                 glm::radians(270.0f),
                 glm::vec3(0.0f, 1.0f, 0.0f)
+            );
+
+            object->modelMatrix = glm::scale(
+                object->modelMatrix,
+                glm::vec3(0.75f)
             );
         }
 
@@ -255,10 +260,6 @@ void MyApp::createShaderProgram() {
 ////////////////////////////////////////////////////////////////////////// SCENE
 
 void MyApp::drawScene() {
-  // Draws both sides of the objects
-  // TO DO VERIFICAR AS NORMAIS ATENCAO
-  glDisable(GL_CULL_FACE);
-
   // calculate camera position
   glm::vec3 cameraPosition = Orbit.center + Orbit.rotation * glm::vec3(0.0f, 0.0f, Orbit.distance);
 
@@ -446,8 +447,7 @@ GLuint loadTexture(const char* filename, bool pixelated = false) {
     );
 
     if (!data) {
-        std::cerr << "Failed to load texture: "
-                  << filename << std::endl;
+        std::cerr << "Failed to load texture: " << filename << std::endl;
         return 0;
     }
 

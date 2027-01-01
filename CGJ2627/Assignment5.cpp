@@ -431,7 +431,7 @@ void MyApp::scrollCallback(GLFWwindow* win, double xoffset, double yoffset) {
   OrbitCamera& camera = app->Orbit;
 
   camera.distance = camera.distance * std::pow(0.9f, static_cast<float>(yoffset));
-  camera.distance = std::clamp(camera.distance, 0.5f, 20.0f);
+  camera.distance = std::clamp(camera.distance, 5.0f, 20.0f);
 }
 
 ////////////////////////////////////////////////////////////////////////// TEXTURES
